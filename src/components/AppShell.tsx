@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Map,
@@ -16,6 +16,7 @@ import {
   Moon,
   Menu,
   X,
+  LogOut,
 } from "lucide-react";
 import { useProgress } from "@/context/ProgressContext";
 
@@ -30,8 +31,20 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { progress, streak, toggleTheme } = useProgress();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setMobileMenuOpen(false);
+    router.replace("/login");
+    router.refresh();
+  };
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -110,10 +123,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Footer controls */}
-        <div className="p-4 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between">
-          <div className="text-[11px] text-slate-400 dark:text-slate-500">
-            LK20 · Udir-pensum
-          </div>
+        <div className="p-4 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2">
+          <button
+            onClick={handleLogout}
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 transition-colors cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Logg ut</span>
+          </button>
           <button
             onClick={toggleTheme}
             type="button"
@@ -194,6 +212,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+            >
+              <LogOut className="h-4.5 w-4.5" />
+              <span>Logg ut</span>
+            </button>
           </div>
         )}
       </header>
