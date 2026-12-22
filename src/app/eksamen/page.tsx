@@ -18,6 +18,34 @@ import {
 } from "lucide-react";
 import { MATH_MOCK_EXAM, ORAL_EXAM_PROMPTS } from "@/data/examAndCards";
 import { useProgress } from "@/context/ProgressContext";
+import { AiEvaluatorPanel } from "@/components/AiEvaluatorPanel";
+
+const MATH_OPEN_TASKS = [
+  {
+    id: "open-m1",
+    title: "Modellering & gyldighetsområde",
+    prompt:
+      "Antall elbiler i en kommune modelleres med funksjonen E(t) = 1 200 · 1,18ᵗ, der t er antall år etter 2024.\n1) Forklar hva tallene 1 200 og 1,18 betyr i praksis.\n2) Regn ut hvor mange elbiler modellen gir i 2029 (t = 5).\n3) Drøft hvor lenge du mener denne modellen er gyldig i virkeligheten.",
+  },
+  {
+    id: "open-m2",
+    title: "Statistikk: Median vs. gjennomsnitt",
+    prompt:
+      "I en liten bedrift med 7 ansatte er årslønnene (i tusen kr): 460, 480, 500, 510, 520, 530 og 1 900.\n1) Finn gjennomsnittslønn og medianlønn.\n2) Arbeidsgiveren reklamerer med gjennomsnittslønna, mens fagforeningen bruker medianlønna. Drøft hvilket sentralmål som gir det mest rettvisende bildet, og nevn et passende spredningsmål.",
+  },
+  {
+    id: "open-m3",
+    title: "Serielån vs. annuitetslån",
+    prompt:
+      "Lenard skal låne 300 000 kr til bil/bolig og vurderer serielån eller annuitetslån over 10 år med 5,5 % rente.\nForklar tydelig forskjellen mellom de to lånetypene (avdrag, renter og terminbeløp over tid), og drøft fordeler og ulemper ved begge valg for en ung voksen.",
+  },
+  {
+    id: "open-m4",
+    title: "Fri oppgave (lim inn egen 2P-Y-oppgave)",
+    prompt:
+      "Skriv gjerne både oppgaveteksten og hele din egen utregning/begrunnelse i feltet under, så vurderer AI-sensoren metode, mellomregninger og svar!",
+  },
+];
 
 type MathMode = "full" | "del1" | "del2";
 
@@ -46,6 +74,9 @@ export default function ExamLabPage() {
   const [examState, setExamState] = useState<"idle" | "running" | "finished">("idle");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsElapsed, setSecondsElapsed] = useState(0);
+  const [selectedOpenTaskId, setSelectedOpenTaskId] = useState(MATH_OPEN_TASKS[0].id);
+  const currentOpenTask =
+    MATH_OPEN_TASKS.find((t) => t.id === selectedOpenTaskId) ?? MATH_OPEN_TASKS[0];
 
   const activeQuestions = useMemo(() => {
     if (mathMode === "del1") return MATH_MOCK_EXAM.filter((q) => q.part === "Del 1");
@@ -409,6 +440,55 @@ export default function ExamLabPage() {
             </div>
           )}
 
+          {/* Open Math Reasoning with Groq AI Sensor */}
+          {examState === "idle" && (
+            <div className="space-y-4 pt-2">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+                    Del 2 · Drøfting & framgangsmåte
+                  </span>
+                  <h2 className="text-lg font-extrabold mt-0.5">
+                    Få AI-sensor til å rette utregning og begrunnelse i 2P-Y
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    På eksamen må du vise mellomregninger og drøfte om svar er realistiske. Velg en oppgave og skriv svaret ditt:
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {MATH_OPEN_TASKS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSelectedOpenTaskId(t.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                        selectedOpenTaskId === t.id
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      {t.title}
+                    </button>
+                  ))}
+                </div>
+                <div className="rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 p-4 text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line leading-relaxed">
+                  {currentOpenTask.prompt}
+                </div>
+              </div>
+
+              <AiEvaluatorPanel
+                key={currentOpenTask.id}
+                mode="math_open"
+                subject="matematikk"
+                topic={`2P-Y Skriftlig: ${currentOpenTask.title}`}
+                prompt={currentOpenTask.prompt}
+                title="AI-sensor for Matematikk 2P-Y (Groq)"
+                description="Vis formler, mellomregninger og skriftlig konklusjon — sensoren vurderer etter Udir MAT06-04-kriteriene."
+                placeholder="Skriv hele utregningen og drøftingen din steg for steg her..."
+              />
+            </div>
+          )}
+
           {/* Attempt History */}
           {progress.examAttempts.length > 0 && examState === "idle" && (
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-5 space-y-3">
@@ -556,6 +636,20 @@ export default function ExamLabPage() {
                   <strong>Praktisk lab-kobling:</strong> {currentPrompt.suggestedLab}
                 </div>
               </div>
+
+              {/* Groq AI Oral Examiner */}
+              <AiEvaluatorPanel
+                key={`oral-ai-${currentPrompt.id}`}
+                mode="oral_science"
+                subject="naturfag"
+                topic={currentPrompt.title}
+                prompt={`Scenario: ${currentPrompt.scenario}\nOppgaver:\n- ${currentPrompt.tasks.join("\n- ")}`}
+                context={`Anbefalt forsøk: ${currentPrompt.suggestedLab}. Kompetansemål: ${currentPrompt.competenceGoals.join(", ")}`}
+                title="AI-sensor for muntlig-praktisk (Groq)"
+                description="Skriv presentasjonen din eller trykk på mikrofonen for å snakke den inn på norsk — AI-sensoren gir karakter 1–6, tilbakemelding på fagbegreper/lab og et ekte oppfølgingsspørsmål!"
+                placeholder="Start presentasjonen din her (eller bruk «Snakk inn svar» med mikrofon)..."
+                enableVoice
+              />
 
               {/* Sensor follow-up questions */}
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] p-6 space-y-4">

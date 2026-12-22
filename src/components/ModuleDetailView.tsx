@@ -19,6 +19,7 @@ import type { CurriculumModule, PracticeQuestion } from "@/types/learning";
 import { useProgress } from "@/context/ProgressContext";
 import { MathInteractiveWidget } from "@/components/interactives/MathInteractives";
 import { ScienceInteractiveWidget } from "@/components/interactives/ScienceInteractives";
+import { AiEvaluatorPanel } from "@/components/AiEvaluatorPanel";
 
 function QuestionCard({ question, index }: { question: PracticeQuestion; index: number }) {
   const { progress, markQuestionSolved } = useProgress();
@@ -476,6 +477,34 @@ export function ModuleDetailView({
             <QuestionCard key={q.id} question={q} index={idx} />
           ))}
         </div>
+      </section>
+
+      {/* AI understanding check */}
+      <section className="space-y-3">
+        <h2 className="text-xl font-extrabold">AI-sensor: Test forståelsen din</h2>
+        <AiEvaluatorPanel
+          mode="module_check"
+          subject={module.subject}
+          topic={module.title}
+          prompt={
+            isMath
+              ? `Forklar de viktigste reglene eller formlene i «${module.title}» med egne ord, og gi et kort praktisk eksempel med utregning.`
+              : `Forklar hovedpoengene i «${module.title}» som om du satt på muntlig-praktisk eksamen — gjerne med kobling til forsøket «${module.labExperiment?.title ?? "i modulen"}».`
+          }
+          context={`Kompetansemål: ${module.competenceGoals.join(" | ")}`}
+          title={`AI-veileder for ${module.shortTitle} (Groq)`}
+          description={
+            isMath
+              ? "Skriv inn din egen utregning eller forklaring av et begrep i denne modulen — AI-sensoren gir karakterestimat (1–6) og tips."
+              : "Øv på å forklare temaet og lab-forsøket med egne ord (eller bruk mikrofonen!) — AI-sensoren gir konkret tilbakemelding."
+          }
+          placeholder={
+            isMath
+              ? "Eksempel: Vekstfaktor bruker vi når noe øker eller minker i prosent. Hvis en jakke på 1200 kr har 20 % rabatt..."
+              : "Eksempel: I dette temaet ser vi at... I lab-forsøket bruker vi kontrollgruppe fordi..."
+          }
+          enableVoice={!isMath}
+        />
       </section>
 
       {/* Bottom Prev / Next navigation */}

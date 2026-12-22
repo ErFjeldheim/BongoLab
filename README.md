@@ -23,6 +23,17 @@ npm install
 npm run dev
 ```
 
+## AI-evaluering med Groq (Gratis API-nøkkel)
+
+BongoLab støtter norsk AI-sensor via **Groq** (`llama-3.3-70b-versatile` eller `llama-3.1-8b-instant`) for:
+- Skriftlige utregninger og drøftingsoppgaver i **Matematikk 2P-Y**
+- Muntlig-praktisk eksamenstrening i **Naturfag B** (inkl. tale-til-tekst på norsk)
+- Forståelsessjekk nederst på hver pensummodul
+
+Du kan koble til gratis Groq API-nøkkel (hentes på [console.groq.com/keys](https://console.groq.com/keys)) på to måter:
+1. **På serveren (anbefalt i Dokploy):** Legg inn `GROQ_API_KEY=gsk_...` (og eventuelt `GROQ_MODEL=llama-3.3-70b-versatile`) under *Environment* i Dokploy og redeploy.
+2. **Direkte i nettleseren:** Lim inn nøkkelen under **Formler & Kort → Eksamensdatoer, AI & Backup** (lagres kun lokalt i nettleseren).
+
 ## Produksjonsbygg (Docker / Dokploy)
 
 Appen bruker Next.js `standalone`-bygg og kjører på port `3000` via inkludert `Dockerfile`.
