@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { CurriculumModule, PracticeQuestion } from "@/types/learning";
 import { useProgress } from "@/context/ProgressContext";
+import { isNumericAnswerCorrect, parseMathAnswer } from "@/lib/mathAnswer";
 import { MathInteractiveWidget } from "@/components/interactives/MathInteractives";
 import { ScienceInteractiveWidget } from "@/components/interactives/ScienceInteractives";
 import { AiEvaluatorPanel } from "@/components/AiEvaluatorPanel";
@@ -37,12 +38,10 @@ function QuestionCard({ question, index }: { question: PracticeQuestion; index: 
       if (selectedOption === null) return;
       isCorrect = selectedOption === question.correctOptionIndex;
     } else {
-      const cleaned = numericValue.replace(/\s+/g, "").replace(",", ".");
-      const parsed = Number(cleaned);
-      if (!cleaned || Number.isNaN(parsed)) return;
+      if (parseMathAnswer(numericValue) === null) return;
       const target = question.numericAnswer ?? 0;
       const tol = question.numericTolerance ?? 0.05;
-      isCorrect = Math.abs(parsed - target) <= tol;
+      isCorrect = isNumericAnswerCorrect(numericValue, target, tol);
     }
     setStatus(isCorrect ? "correct" : "wrong");
     if (isCorrect) {
@@ -118,26 +117,34 @@ function QuestionCard({ question, index }: { question: PracticeQuestion; index: 
           })}
         </div>
       ) : (
-        <div className="flex items-center gap-2 mb-4 max-w-xs">
-          <input
-            type="text"
-            inputMode="decimal"
-            value={numericValue}
-            onChange={(e) => {
-              setNumericValue(e.target.value);
-              setStatus("idle");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleCheck();
-            }}
-            placeholder="Skriv tallsvar..."
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          {question.unit && (
-            <span className="text-sm font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-              {question.unit}
-            </span>
-          )}
+        <div className="space-y-1.5 mb-4 max-w-sm">
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={numericValue}
+              onChange={(e) => {
+                setNumericValue(e.target.value);
+                setStatus("idle");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleCheck();
+              }}
+              placeholder="Skriv tall eller uttrykk (f.eks. 25, 5² eller 1/2)..."
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {question.unit && (
+              <span className="text-sm font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                {question.unit}
+              </span>
+            )}
+          </div>
+          {numericValue.trim() !== "" &&
+            /[²³⁴⁵⁶⁷⁸⁹⁰¹⁻^/*+√]/.test(numericValue) &&
+            parseMathAnswer(numericValue) !== null && (
+              <p className="text-[11px] font-mono text-blue-600 dark:text-sky-400">
+                Tolket verdi: = {String(Number(parseMathAnswer(numericValue)!.toPrecision(8))).replace(".", ",")}
+              </p>
+            )}
         </div>
       )}
 

@@ -19,6 +19,7 @@ import {
 import { MATH_MOCK_EXAM, ORAL_EXAM_PROMPTS } from "@/data/examAndCards";
 import { useProgress } from "@/context/ProgressContext";
 import { AiEvaluatorPanel } from "@/components/AiEvaluatorPanel";
+import { isNumericAnswerCorrect, parseMathAnswer } from "@/lib/mathAnswer";
 
 const MATH_OPEN_TASKS = [
   {
@@ -104,10 +105,7 @@ export default function ExamLabPage() {
     if (q.type === "mcq") {
       return Number(raw) === q.correctOptionIndex;
     }
-    const cleaned = raw.replace(/\s+/g, "").replace(",", ".");
-    const num = Number(cleaned);
-    if (Number.isNaN(num)) return false;
-    return Math.abs(num - (q.numericAnswer ?? 0)) <= (q.numericTolerance ?? 0.05);
+    return isNumericAnswerCorrect(raw, q.numericAnswer ?? 0, q.numericTolerance ?? 0.05);
   };
 
   const finishMathExam = () => {
@@ -336,16 +334,24 @@ export default function ExamLabPage() {
                         })}
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2 max-w-xs">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={answers[q.id] ?? ""}
-                          onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                          placeholder="Skriv tallsvar..."
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 font-mono text-sm"
-                        />
-                        {q.unit && <span className="text-sm text-slate-500">{q.unit}</span>}
+                      <div className="space-y-1.5 max-w-sm">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={answers[q.id] ?? ""}
+                            onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                            placeholder="Skriv tall eller uttrykk (f.eks. 25, 5² eller 1/2)..."
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 font-mono text-sm"
+                          />
+                          {q.unit && <span className="text-sm text-slate-500">{q.unit}</span>}
+                        </div>
+                        {(answers[q.id] ?? "").trim() !== "" &&
+                          /[²³⁴⁵⁶⁷⁸⁹⁰¹⁻^/*+√]/.test(answers[q.id] ?? "") &&
+                          parseMathAnswer(answers[q.id]) !== null && (
+                            <p className="text-[11px] font-mono text-blue-600 dark:text-sky-400">
+                              Tolket verdi: = {String(Number(parseMathAnswer(answers[q.id])!.toPrecision(8))).replace(".", ",")}
+                            </p>
+                          )}
                       </div>
                     )}
                   </div>
