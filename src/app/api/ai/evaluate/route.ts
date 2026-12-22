@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { extractJsonObject, getAvailableGroqModels } from "@/lib/groqServer";
 
 export const dynamic = "force-dynamic";
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const ALLOWED_MODELS = new Set([
-  "llama-3.3-70b-versatile",
-  "llama-3.1-8b-instant",
-  "meta-llama/llama-4-scout-17b-16e-instruct",
-]);
 
 export interface AiEvalRequest {
   mode: "oral_science" | "math_open" | "module_check";
@@ -71,7 +67,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Ingen Groq API-nøkkel er konfigurert ennå. Legg inn GROQ_API_KEY i Dokploy Environment eller lim inn din gratis Groq-nøkkel under «Formler & Kort → Eksamensdatoer & AI».",
+            "Ingen Groq API-nøkkel er konfigurert ennå. Legg inn GROQ_API_KEY i Dokploy Environment eller lim inn din gratis Groq-nøkkel under «Formler & Kort → Eksamensdatoer, AI & Backup».",
           code: "MISSING_API_KEY",
         },
         { status: 400 }
@@ -101,8 +97,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const requestedModel = body.model?.trim() || process.env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile";
-    const model = ALLOWED_MODELS.has(requestedModel) ? requestedModel : "llama-3.3-70b-versatile";
+    const availableModels = await getAvailableGroqModels(apiKey);
+    const availableSet = new Set(availableModels.map((m) => m.id));
+    const requested = body.model?.trim() || process.env.GROQ_MODEL?.trim() || "";
+    const model =
+      requested && availableSet.has(requested)
+        ? requested
+        : availableModels[0]?.id || "openai/gpt-oss-120b";
 
     const userContent = [
       `Tema: ${topic}`,
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         model,
         temperature: 0.3,
-        max_tokens: 1100,
+        max_tokens: 1400,
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: buildSystemPrompt(mode, subject) },
@@ -141,12 +142,12 @@ export async function POST(req: NextRequest) {
       }
       if (groqRes.status === 429) {
         return NextResponse.json(
-          { error: "Groq gratis-kvoten er midlertidig nådd (429). Vent litt eller bytt til Llama 3.1 8B Instant i innstillinger." },
+          { error: "Groq gratis-kvoten er midlertidig nådd (429). Vent litt eller bytt til en raskere modell i innstillinger." },
           { status: 429 }
         );
       }
       return NextResponse.json(
-        { error: `Feil fra Groq API (${groqRes.status}): ${errBody.slice(0, 200)}` },
+        { error: `Feil fra Groq API (${groqRes.status}): ${errBody.slice(0, 220)}` },
         { status: 502 }
       );
     }
@@ -159,7 +160,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Tomt svar fra Groq API." }, { status: 502 });
     }
 
-    const parsed = JSON.parse(rawText) as Partial<AiEvalResult>;
+    const parsed = extractJsonObject(rawText) as Partial<AiEvalResult>;
     const clampedGrade = Math.min(6, Math.max(1, Math.round(Number(parsed.grade) || 3)));
 
     const result: AiEvalResult = {
